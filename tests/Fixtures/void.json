@@ -1,0 +1,9 @@
+{
+    "VoidShipmentResponse": {
+        "Response": {"ResponseStatus": {"Code": "1", "Description": "Success"}},
+        "SummaryResult": {"Status": {"Code": "1", "Description": "Voided"}},
+        "PackageLevelResults": [
+            {"TrackingNumber": "1Z12345E6605272234", "Status": {"Code": "1", "Description": "Voided"}}
+        ]
+    }
+}

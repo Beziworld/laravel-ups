@@ -1,0 +1,20 @@
+{
+    "XAVResponse": {
+        "Response": {"ResponseStatus": {"Code": "1", "Description": "Success"}},
+        "ValidAddressIndicator": "",
+        "AddressClassification": {"Code": "2", "Description": "Residential"},
+        "Candidate": [
+            {
+                "AddressClassification": {"Code": "2", "Description": "Residential"},
+                "AddressKeyFormat": {
+                    "AddressLine": ["26601 ALISO CREEK RD"],
+                    "PoliticalDivision2": "ALISO VIEJO",
+                    "PoliticalDivision1": "CA",
+                    "PostcodePrimaryLow": "92656",
+                    "PostcodeExtendedLow": "4000",
+                    "CountryCode": "US"
+                }
+            }
+        ]
+    }
+}

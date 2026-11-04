@@ -1,0 +1,26 @@
+{
+    "LocatorResponse": {
+        "Response": {"ResponseStatusCode": "1", "ResponseStatusDescription": "Success"},
+        "Geocode": {"Latitude": "52.229676", "Longitude": "21.012229"},
+        "SearchResults": {
+            "DropLocation": [
+                {
+                    "LocationID": "393071",
+                    "Geocode": {"Latitude": "52.231", "Longitude": "21.006"},
+                    "AddressKeyFormat": {
+                        "ConsigneeName": "ZABKA",
+                        "AddressLine": "UL. MARSZALKOWSKA 100",
+                        "PoliticalDivision2": "WARSZAWA",
+                        "PostcodePrimaryLow": "00-026",
+                        "CountryCode": "PL"
+                    },
+                    "PhoneNumber": ["48221234567"],
+                    "Distance": {"Value": "0.4", "UnitOfMeasurement": {"Code": "KM", "Description": "KILOMETERS"}},
+                    "StandardHoursOfOperation": "Mon-Sat: 6:00am-11:00pm",
+                    "AccessPointInformation": {"PublicAccessPointID": "U12345678"},
+                    "Timezone": "Europe/Warsaw"
+                }
+            ]
+        }
+    }
+}

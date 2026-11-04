@@ -1,0 +1,37 @@
+{
+    "trackResponse": {
+        "shipment": [
+            {
+                "inquiryNumber": "1Z12345E6605272234",
+                "package": [
+                    {
+                        "trackingNumber": "1Z12345E6605272234",
+                        "deliveryDate": [{"type": "DEL", "date": "20261103"}],
+                        "deliveryTime": {"type": "DEL", "endTime": "143000"},
+                        "deliveryInformation": {"receivedBy": "KOWALSKA", "location": "Front Door"},
+                        "activity": [
+                            {
+                                "location": {"address": {"city": "Berlin", "postalCode": "10785", "countryCode": "DE", "country": "DE"}, "slic": "1234"},
+                                "status": {"type": "I", "description": "Arrived at Facility", "code": "AR", "statusCode": "005"},
+                                "date": "20261102", "time": "081500", "gmtDate": "20261102", "gmtOffset": "+01:00", "gmtTime": "07:15:00"
+                            },
+                            {
+                                "location": {"address": {"city": "Warszawa", "postalCode": "00-001", "countryCode": "PL", "country": "PL"}},
+                                "status": {"type": "D", "description": "DELIVERED", "code": "KB", "statusCode": "011"},
+                                "date": "20261103", "time": "143000", "gmtDate": "20261103", "gmtOffset": "+01:00", "gmtTime": "13:30:00"
+                            },
+                            {
+                                "location": {"address": {"countryCode": "PL"}},
+                                "status": {"type": "M", "description": "Shipper created a label, UPS has not received the package yet.", "code": "MP", "statusCode": "003"},
+                                "date": "20261101", "time": "120000"
+                            }
+                        ],
+                        "currentStatus": {"code": "011", "description": "Delivered", "simplifiedTextDescription": "Delivered", "type": "D"},
+                        "service": {"code": "011", "description": "UPS Standard"},
+                        "packageCount": 1
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -1,0 +1,36 @@
+{
+    "ShipmentResponse": {
+        "Response": {
+            "ResponseStatus": {"Code": "1", "Description": "Success"},
+            "Alert": [{"Code": "129001", "Description": "Additional Handling has automatically been set on Package 1."}],
+            "TransactionReference": {"CustomerContext": "ORDER-1"}
+        },
+        "ShipmentResults": {
+            "ShipmentCharges": {
+                "TransportationCharges": {"CurrencyCode": "EUR", "MonetaryValue": "41.20"},
+                "ServiceOptionsCharges": {"CurrencyCode": "EUR", "MonetaryValue": "0.00"},
+                "TotalCharges": {"CurrencyCode": "EUR", "MonetaryValue": "41.20"}
+            },
+            "NegotiatedRateCharges": {"TotalCharge": {"CurrencyCode": "EUR", "MonetaryValue": "30.15"}},
+            "BillingWeight": {"UnitOfMeasurement": {"Code": "KGS", "Description": "Kilograms"}, "Weight": "3.0"},
+            "ShipmentIdentificationNumber": "1Z12345E6605272234",
+            "PackageResults": [
+                {
+                    "TrackingNumber": "1Z12345E6605272234",
+                    "ServiceOptionsCharges": {"CurrencyCode": "EUR", "MonetaryValue": "0.00"},
+                    "ShippingLabel": {"ImageFormat": {"Code": "GIF", "Description": "GIF"}, "GraphicImage": "R0lGODlhLWxhYmVs", "HTMLImage": "PGh0bWw+bGFiZWw8L2h0bWw+"}
+                },
+                {
+                    "TrackingNumber": "1Z12345E6605272243",
+                    "ShippingLabel": {"ImageFormat": {"Code": "GIF", "Description": "GIF"}, "GraphicImage": "R0lGODlhLWxhYmVs"}
+                }
+            ],
+            "Form": {
+                "Code": "01",
+                "Description": "All Requested International Forms",
+                "Image": {"ImageFormat": {"Code": "PDF", "Description": "PDF"}, "GraphicImage": "JVBERi0xLjcgaW52b2ljZQ=="},
+                "FormGroupId": "8D7A2B5E9C2D41F1A9C0"
+            }
+        }
+    }
+}

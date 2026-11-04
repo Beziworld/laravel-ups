@@ -1,0 +1,8 @@
+{
+    "PickupCreationResponse": {
+        "Response": {"ResponseStatus": {"Code": "1", "Description": "Success"}},
+        "PRN": "2929602E9CP",
+        "RateStatus": {"Code": "01", "Description": "Rate available"},
+        "RateResult": {"RateType": "FD", "CurrencyCode": "EUR", "GrandTotalOfAllCharge": "12.50"}
+    }
+}

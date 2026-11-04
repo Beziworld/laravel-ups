@@ -1,0 +1,24 @@
+{
+    "RateResponse": {
+        "Response": {"ResponseStatus": {"Code": "1", "Description": "Success"}},
+        "RatedShipment": [
+            {
+                "Service": {"Code": "07", "Description": ""},
+                "RatedShipmentAlert": [{"Code": "110971", "Description": "Your invoice may vary from the displayed reference rates"}],
+                "BillingWeight": {"UnitOfMeasurement": {"Code": "KGS"}, "Weight": "3.0"},
+                "TransportationCharges": {"CurrencyCode": "EUR", "MonetaryValue": "85.10"},
+                "ServiceOptionsCharges": {"CurrencyCode": "EUR", "MonetaryValue": "0.00"},
+                "TotalCharges": {"CurrencyCode": "EUR", "MonetaryValue": "85.10"},
+                "GuaranteedDelivery": {"BusinessDaysInTransit": "1", "DeliveryByTime": "12:00 P.M."}
+            },
+            {
+                "Service": {"Code": "11", "Description": ""},
+                "BillingWeight": {"UnitOfMeasurement": {"Code": "KGS"}, "Weight": "3.0"},
+                "TransportationCharges": {"CurrencyCode": "EUR", "MonetaryValue": "41.20"},
+                "ServiceOptionsCharges": {"CurrencyCode": "EUR", "MonetaryValue": "0.00"},
+                "TotalCharges": {"CurrencyCode": "EUR", "MonetaryValue": "41.20"},
+                "NegotiatedRateCharges": {"TotalCharge": {"CurrencyCode": "EUR", "MonetaryValue": "30.15"}}
+            }
+        ]
+    }
+}

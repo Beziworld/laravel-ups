@@ -1,0 +1,9 @@
+{
+    "LabelRecoveryResponse": {
+        "Response": {"ResponseStatus": {"Code": "1", "Description": "Success"}},
+        "ShipmentIdentificationNumber": "1Z12345E6605272234",
+        "LabelResults": [
+            {"TrackingNumber": "1Z12345E6605272234", "LabelImage": {"LabelImageFormat": {"Code": "ZPL"}, "GraphicImage": "XlhBXkZEbGFiZWxeRlNeWFo="}}
+        ]
+    }
+}
