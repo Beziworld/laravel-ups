@@ -29,7 +29,7 @@ abstract class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('cache.default', 'array');
-        $app['config']->set('ups.retry_delay', 0);
+        $app['config']->set('ups.retry.sleep', 1);
         $app['config']->set('ups.connections.default', [
             'client_id' => 'client-id',
             'client_secret' => 'client-secret',

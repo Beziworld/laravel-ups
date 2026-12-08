@@ -8,6 +8,7 @@ use Beziworld\Ups\Data\Party;
 use Beziworld\Ups\Enums\LabelFormat;
 use Beziworld\Ups\Exceptions\InvalidConfiguration;
 use Beziworld\Ups\Support\Payload;
+use Beziworld\Ups\Support\RetryPolicy;
 
 /**
  * Validated, immutable configuration of one UPS connection (account).
@@ -34,6 +35,8 @@ final readonly class UpsConfig
     ];
 
     /**
+     * @param int $retries Additional attempts of requests that are safe to repeat (retry.attempts minus one).
+     * @param int $retryDelayMs Delay before the first retry in milliseconds, doubled for every next one.
      * @param array<string, string> $versions
      */
     public function __construct(
@@ -50,7 +53,7 @@ final readonly class UpsConfig
         public string $transactionSource = 'beziworld-laravel-ups',
         public int $timeout = 30,
         public int $retries = 2,
-        public int $retryDelayMs = 500,
+        public int $retryDelayMs = 200,
         public ?string $cacheStore = null,
         public string $cachePrefix = 'ups',
         public array $versions = self::DEFAULT_VERSIONS,
@@ -80,6 +83,11 @@ final readonly class UpsConfig
         $cache = is_array($config['cache'] ?? null) ? $config['cache'] : [];
         $versions = is_array($config['versions'] ?? null) ? array_filter($config['versions'], is_string(...)) : [];
         $int = static fn(string $key, int $default, int $min): int => is_numeric($config[$key] ?? null) ? max($min, (int) $config[$key]) : $default;
+        $retry = is_array($config['retry'] ?? null) ? $config['retry'] : [];
+
+        // The flat "retries" and "retry_delay" keys only exist in configuration files published by earlier releases.
+        $attempts = is_numeric($config['retries'] ?? null) ? (int) $config['retries'] + 1 : (is_numeric($retry['attempts'] ?? null) ? (int) $retry['attempts'] : 3);
+        $sleep = is_numeric($config['retry_delay'] ?? null) ? (int) $config['retry_delay'] : (is_numeric($retry['sleep'] ?? null) ? (int) $retry['sleep'] : 200);
 
         return new self(
             clientId: Payload::string($config, 'client_id') ?? throw InvalidConfiguration::missing('client_id', 'UPS_CLIENT_ID'),
@@ -93,8 +101,8 @@ final readonly class UpsConfig
             timezone: Payload::string($config, 'timezone') ?? 'UTC',
             transactionSource: Payload::string($config, 'transaction_source') ?? 'beziworld-laravel-ups',
             timeout: $int('timeout', 30, 1),
-            retries: $int('retries', 2, 0),
-            retryDelayMs: $int('retry_delay', 500, 0),
+            retries: max(0, $attempts - 1),
+            retryDelayMs: max(0, $sleep),
             cacheStore: Payload::string($cache, 'store'),
             cachePrefix: Payload::string($cache, 'prefix') ?? 'ups',
             versions: array_map(strval(...), $versions) + self::DEFAULT_VERSIONS,
@@ -112,6 +120,14 @@ final readonly class UpsConfig
     public function apiUrl(): string
     {
         return $this->host() . '/api';
+    }
+
+    /**
+     * Retry rules for requests that are safe to repeat.
+     */
+    public function retryPolicy(): RetryPolicy
+    {
+        return new RetryPolicy($this->retries + 1, $this->retryDelayMs);
     }
 
     public function version(string $api): string

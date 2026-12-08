@@ -24,7 +24,9 @@ use Beziworld\Ups\Events\ShipmentVoided;
 use Beziworld\Ups\Exceptions\ApiException;
 use Beziworld\Ups\Exceptions\AuthenticationException;
 use Beziworld\Ups\Shipments\ShipmentBuilder;
+use Beziworld\Ups\Support\HttpLogger;
 use Beziworld\Ups\Support\Payload;
+use Beziworld\Ups\Support\RetryPolicy;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Cache\Repository;
@@ -35,13 +37,15 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Psr\Log\LoggerInterface;
 
 /**
  * Client of the UPS REST APIs for one account.
  *
  * Access tokens (client credentials grant) are cached until shortly before
  * they expire. Read-only calls (rating, tracking, address validation,
- * locator, label recovery) are retried on connection errors and HTTP 5xx;
+ * locator, label recovery) and token requests are retried on connection
+ * errors, HTTP 429 and 5xx with an exponential delay;
  * calls that create or change something (shipments, voids, pickups,
  * paperless documents) are sent exactly once. A request rejected with
  * HTTP 401 is repeated once with a new token, because UPS did not process it.
@@ -56,6 +60,7 @@ final class UpsClient
         private readonly Repository $cache,
         private readonly ?Dispatcher $events = null,
         private readonly string $connection = 'default',
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     public function config(): UpsConfig
@@ -435,6 +440,13 @@ final class UpsClient
                 $request = $request->withHeaders(['x-merchant-id' => $this->config->accountNumber]);
             }
 
+            if ($this->logger !== null) {
+                $request = $request->withMiddleware(HttpLogger::middleware($this->logger, 'UPS'));
+            }
+
+            // A token request has no side effects, so it is safe to repeat.
+            $request = $this->config->retryPolicy()->apply($request);
+
             $response = $request->post($this->config->host() . '/security/v1/oauth/token', ['grant_type' => 'client_credentials']);
         } catch (ConnectionException $exception) {
             throw ApiException::transport($exception);
@@ -548,7 +560,9 @@ final class UpsClient
      */
     private function send(string $method, string $path, array $body = [], array $query = [], array $headers = [], bool $write = false): Response
     {
-        $attempts = $write ? 1 : $this->config->retries + 1;
+        // Calls that create, void or cancel something are sent once; only reads are repeated after a transient failure.
+        $policy = $this->config->retryPolicy();
+        $attempts = $write ? 1 : $policy->attempts;
         $refreshed = false;
 
         for ($attempt = 1; ; $attempt++) {
@@ -556,7 +570,7 @@ final class UpsClient
                 $response = $this->api()->withHeaders($headers)->send($method, $path . ($query !== [] ? '?' . http_build_query($query) : ''), $body === [] ? [] : ['json' => $body]);
             } catch (ConnectionException $exception) {
                 if ($attempt < $attempts) {
-                    Sleep::usleep($this->config->retryDelayMs * 1000);
+                    Sleep::usleep($policy->delay($attempt) * 1000);
 
                     continue;
                 }
@@ -577,8 +591,8 @@ final class UpsClient
                 continue;
             }
 
-            if ($response->serverError() && $attempt < $attempts) {
-                Sleep::usleep($this->config->retryDelayMs * 1000);
+            if (RetryPolicy::isTransientResponse($response) && $attempt < $attempts) {
+                Sleep::usleep($policy->delay($attempt) * 1000);
 
                 continue;
             }
@@ -591,7 +605,13 @@ final class UpsClient
 
     private function api(): PendingRequest
     {
-        return $this->http->createPendingRequest()
+        $request = $this->http->createPendingRequest();
+
+        if ($this->logger !== null) {
+            $request->withMiddleware(HttpLogger::middleware($this->logger, 'UPS'));
+        }
+
+        return $request
             ->baseUrl($this->config->apiUrl())
             ->timeout($this->config->timeout)
             ->withToken($this->accessToken())

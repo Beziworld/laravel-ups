@@ -204,9 +204,86 @@ name and the result object.
 | `AuthenticationException` | the OAuth endpoint refused the client id or secret (e.g. `10401 ClientId is Invalid`) |
 | `InvalidConfiguration` | missing credentials, account number, shipper, recipient or parcels |
 
-All extend `UpsException`. Read-only calls are retried on connection errors and HTTP 5xx (`UPS_RETRIES`);
-shipments, voids, pickups and paperless uploads are never retried automatically. A request rejected with HTTP 401
-is repeated once with a new token.
+All extend `UpsException`. Read-only calls are retried on connection errors, HTTP 5xx and HTTP 429 without Retry-After
+(`UPS_RETRY_ATTEMPTS`); shipments, voids, pickups and paperless uploads are never retried automatically. A request
+rejected with HTTP 401 is repeated once with a new token.
+
+## Status tracking
+
+UPS sends no status webhooks to API clients, so `php artisan ups:track` polls the Track API and dispatches
+`Beziworld\Ups\Events\ShipmentStatusChanged` whenever the status of a package differs from the last one seen
+(the first sighting counts as a change). The event carries `trackingNumber`, the latest `event` (`TrackingEvent`),
+`status` and `previousStatus` (UPS status codes such as `005` or `011`, `null` on the first sighting), the whole
+`package` and the `connection` name.
+
+```bash
+php artisan ups:track 1Z12345E6605272234 1Z12345E6605272243
+php artisan ups:track --connection=eu
+```
+
+Without arguments the command tracks the numbers returned by a resolver: an invokable class resolved from the
+container that returns an iterable of tracking numbers.
+
+```php
+// config/ups.php: 'tracking' => ['resolver' => App\Shipping\UndeliveredUpsPackages::class, ...]
+final class UndeliveredUpsPackages
+{
+    public function __invoke(): iterable
+    {
+        return Order::query()
+            ->whereNotNull('ups_tracking_number')
+            ->whereNull('delivered_at')
+            ->where('shipped_at', '>=', now()->subDays(30))
+            ->lazy()
+            ->pluck('ups_tracking_number');
+    }
+}
+
+// routes/console.php
+Schedule::command('ups:track')->everyThirtyMinutes();
+
+// a listener
+Event::listen(fn (ShipmentStatusChanged $event) => $event->package->isDelivered()
+    && Order::where('ups_tracking_number', $event->trackingNumber)->update(['delivered_at' => $event->event->occurredAt]));
+```
+
+The last status of every number is kept in `UPS_TRACKING_CACHE_STORE` (the default store when empty) for
+`UPS_TRACKING_TTL` seconds (30 days). A failure for one number is reported and does not stop the others; the command
+then exits with a failure code. A status is remembered only after the event was dispatched, so a failing listener
+gets the event again on the next run.
+
+## Testing your application
+
+`Ups::fake()` replaces UPS responses (including the OAuth token) with canned ones for both the CIE and production
+hosts, so the real client, builders and data objects run in your tests without network access. Assertions see only
+requests sent to UPS.
+
+```php
+use Beziworld\Ups\Facades\Ups;
+
+Ups::fake();                                               // shipment, label, void, rates, tracking, pickups
+Ups::fake(['/api/track/*' => ['trackResponse' => [...]]]); // override any endpoint
+
+$this->post('/orders/7/ship');
+
+Ups::assertShipmentCreated(fn (array $body) => $body['ShipmentRequest']['Shipment']['ShipTo']['Address']['CountryCode'] === 'DE');
+Ups::assertLabelRequested('1Z12345E6605272234');
+Ups::assertShipmentVoided('1Z12345E6605272234');
+Ups::assertSent(fn (Illuminate\Http\Client\Request $request) => str_contains($request->url(), '/track/'));
+Ups::assertSentCount(3);
+Ups::assertNothingSent();
+```
+
+## Reliability and diagnostics
+
+- **Retries:** reads (tracking, rating, address validation, locator, label recovery) and token requests are retried
+  after connection errors, HTTP 5xx and HTTP 429 without Retry-After, with an exponential delay (`UPS_RETRY_ATTEMPTS=3`, `UPS_RETRY_SLEEP=200`
+  ms, `1` disables it). Shipments, voids, pickups and paperless uploads are sent exactly once.
+- **Logging:** set `UPS_LOG_CHANNEL` to a log channel to record the method, URL, status and duration of every
+  request. Bodies, headers and credentials are never logged.
+- **Health check:** `php artisan ups:ping` (alias of `ups:check`) requests a token for every connection.
+- **About:** `php artisan about` shows the environment, whether credentials are set, the number of connections,
+  the tracking resolver and the log channel.
 
 ## Development
 

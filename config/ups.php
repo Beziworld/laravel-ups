@@ -79,25 +79,57 @@ return [
     | Transport
     |--------------------------------------------------------------------------
     |
-    | Read-only calls are retried "retries" times on connection errors and
-    | HTTP 5xx, waiting "retry_delay" milliseconds; shipments, voids,
-    | pickups and paperless uploads are never retried. Tokens are cached in
-    | the given cache store until shortly before they expire.
-    | "transaction_source" is sent in the transactionSrc header.
+    | Read-only calls (tracking, rating, address validation, locator, label
+    | recovery) and token requests are retried on connection errors, HTTP
+    | 429 and 5xx with an exponential delay: "attempts" is the total number
+    | of tries (1 disables retrying), "sleep" the first delay in
+    | milliseconds. Shipments, voids, pickups and paperless uploads are
+    | never retried. Tokens are cached in the given cache store until
+    | shortly before they expire. "transaction_source" is sent in the
+    | transactionSrc header.
+    |
+    | Set a log channel to record the method, URL, status and duration of
+    | every request. Bodies, headers and credentials are never logged.
     |
     */
 
     'timeout' => (int) env('UPS_TIMEOUT', 30),
 
-    'retries' => (int) env('UPS_RETRIES', 2),
+    'retry' => [
+        'attempts' => (int) env('UPS_RETRY_ATTEMPTS', 3),
+        'sleep' => (int) env('UPS_RETRY_SLEEP', 200),
+    ],
 
-    'retry_delay' => (int) env('UPS_RETRY_DELAY', 500),
+    'log' => [
+        'channel' => env('UPS_LOG_CHANNEL'),
+    ],
 
     'transaction_source' => env('UPS_TRANSACTION_SOURCE', 'beziworld-laravel-ups'),
 
     'cache' => [
         'store' => env('UPS_CACHE_STORE'),
         'prefix' => 'ups',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Status tracking
+    |--------------------------------------------------------------------------
+    |
+    | "php artisan ups:track" tracks the given numbers, or the numbers
+    | returned by the resolver when none are given, and dispatches
+    | ShipmentStatusChanged when a status differs from the last one seen.
+    | The resolver is an invokable class resolved from the container that
+    | returns an iterable of tracking numbers, for example the packages of
+    | undelivered orders. The last status of every number is kept in the
+    | given cache store for "ttl" seconds (30 days by default).
+    |
+    */
+
+    'tracking' => [
+        'resolver' => env('UPS_TRACKING_RESOLVER'),
+        'cache_store' => env('UPS_TRACKING_CACHE_STORE'),
+        'ttl' => (int) env('UPS_TRACKING_TTL', 60 * 60 * 24 * 30),
     ],
 
     // API versions; override when UPS publishes a newer release.

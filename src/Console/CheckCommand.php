@@ -10,11 +10,17 @@ use Illuminate\Console\Command;
 
 /**
  * Verifies the OAuth credentials of one or every configured connection without side effects.
+ *
+ * A token request is the cheapest authenticated call of the UPS APIs, so
+ * the command also serves as the "ups:ping" health check.
  */
 final class CheckCommand extends Command
 {
     /** @var string */
     protected $signature = 'ups:check {connection? : Connection name; every connection when omitted}';
+
+    /** @var array<string> */
+    protected $aliases = ['ups:ping'];
 
     /** @var string */
     protected $description = 'Request a UPS OAuth token for the configured connections';

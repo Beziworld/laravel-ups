@@ -9,6 +9,7 @@ use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Psr\Log\LoggerInterface;
 
 /**
  * Resolves UPS clients for any number of accounts.
@@ -31,6 +32,7 @@ final class UpsManager
         private readonly Config $config,
         private readonly CacheFactory $cache,
         private readonly ?Dispatcher $events = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     /**
@@ -104,7 +106,7 @@ final class UpsManager
 
     private function make(UpsConfig $config, string $name): UpsClient
     {
-        return new UpsClient($config, $this->http, $this->cache->store($config->cacheStore), $this->events, $name);
+        return new UpsClient($config, $this->http, $this->cache->store($config->cacheStore), $this->events, $name, $this->logger);
     }
 
     private function configFor(string $name): UpsConfig

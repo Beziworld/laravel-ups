@@ -206,9 +206,80 @@ połączenia i obiekt wyniku.
 | `AuthenticationException` | endpoint OAuth odrzucił client id lub secret (np. `10401 ClientId is Invalid`) |
 | `InvalidConfiguration` | brak danych dostępowych, numeru konta, nadawcy, odbiorcy lub paczek |
 
-Wszystkie dziedziczą po `UpsException`. Wywołania tylko do odczytu są ponawiane po błędach połączenia i HTTP 5xx
-(`UPS_RETRIES`); przesyłki, anulowania, zamówienia kuriera i dokumenty paperless nigdy nie są ponawiane automatycznie.
-Żądanie odrzucone kodem HTTP 401 jest powtarzane raz z nowym tokenem.
+Wszystkie dziedziczą po `UpsException`. Wywołania tylko do odczytu są ponawiane po błędach połączenia, HTTP 5xx
+i HTTP 429 bez Retry-After (`UPS_RETRY_ATTEMPTS`); przesyłki, anulowania, zamówienia kuriera i dokumenty paperless nigdy nie są ponawiane
+automatycznie. Żądanie odrzucone kodem HTTP 401 jest powtarzane raz z nowym tokenem.
+
+## Śledzenie statusów
+
+UPS nie wysyła webhooków statusów do klientów API, dlatego `php artisan ups:track` odpytuje Track API i wysyła
+zdarzenie `Beziworld\Ups\Events\ShipmentStatusChanged`, gdy status paczki różni się od ostatnio widzianego (pierwsze
+odczytanie też jest zmianą). Zdarzenie zawiera `trackingNumber`, ostatnie zdarzenie `event` (`TrackingEvent`),
+`status` i `previousStatus` (kody statusów UPS, np. `005` lub `011`; `null` przy pierwszym odczycie), całą paczkę
+`package` i nazwę połączenia `connection`.
+
+```bash
+php artisan ups:track 1Z12345E6605272234 1Z12345E6605272243
+php artisan ups:track --connection=eu
+```
+
+Bez argumentów komenda śledzi numery zwrócone przez resolver: klasę wywoływalną (`__invoke`) pobieraną
+z kontenera, która zwraca iterowalną listę numerów.
+
+```php
+// config/ups.php: 'tracking' => ['resolver' => App\Shipping\UndeliveredUpsPackages::class, ...]
+final class UndeliveredUpsPackages
+{
+    public function __invoke(): iterable
+    {
+        return Order::query()
+            ->whereNotNull('ups_tracking_number')
+            ->whereNull('delivered_at')
+            ->where('shipped_at', '>=', now()->subDays(30))
+            ->lazy()
+            ->pluck('ups_tracking_number');
+    }
+}
+
+// routes/console.php
+Schedule::command('ups:track')->everyThirtyMinutes();
+```
+
+Ostatni status każdego numeru jest trzymany w `UPS_TRACKING_CACHE_STORE` (domyślny store, gdy puste) przez
+`UPS_TRACKING_TTL` sekund (30 dni). Błąd jednego numeru jest raportowany i nie zatrzymuje pozostałych; komenda kończy
+się wtedy kodem błędu. Status jest zapamiętywany dopiero po wysłaniu zdarzenia, więc listener, który rzucił wyjątek,
+dostanie zdarzenie ponownie przy następnym uruchomieniu.
+
+## Testy w aplikacji
+
+`Ups::fake()` podmienia odpowiedzi UPS (także token OAuth) na przygotowane, dla hosta CIE i produkcyjnego, więc
+w testach działa prawdziwy klient, buildery i obiekty danych, bez połączenia z siecią. Asercje widzą tylko zapytania
+wysłane do UPS.
+
+```php
+use Beziworld\Ups\Facades\Ups;
+
+Ups::fake();                                               // przesyłka, etykieta, anulowanie, wyceny, śledzenie
+Ups::fake(['/api/track/*' => ['trackResponse' => [...]]]); // nadpisanie dowolnego endpointu
+
+Ups::assertShipmentCreated(fn (array $body) => $body['ShipmentRequest']['Shipment']['ShipTo']['Address']['CountryCode'] === 'DE');
+Ups::assertLabelRequested('1Z12345E6605272234');
+Ups::assertShipmentVoided('1Z12345E6605272234');
+Ups::assertSentCount(3);
+Ups::assertNothingSent();
+```
+
+## Niezawodność i diagnostyka
+
+- **Ponawianie:** odczyty (śledzenie, wycena, walidacja adresów, lokalizator, ponowne pobranie etykiety) i żądania
+  tokenu są ponawiane po błędach połączenia, HTTP 5xx i HTTP 429 bez Retry-After, z rosnącym opóźnieniem (`UPS_RETRY_ATTEMPTS=3`,
+  `UPS_RETRY_SLEEP=200` ms, `1` wyłącza). Przesyłki, anulowania, zamówienia kuriera i dokumenty paperless są wysyłane
+  dokładnie raz.
+- **Logi:** `UPS_LOG_CHANNEL` wskazuje kanał logów, do którego trafia metoda, URL, status i czas każdego zapytania.
+  Treść, nagłówki i dane dostępowe nigdy nie są logowane.
+- **Sprawdzenie połączenia:** `php artisan ups:ping` (alias `ups:check`) pobiera token dla każdego połączenia.
+- **About:** `php artisan about` pokazuje środowisko, obecność danych dostępowych, liczbę połączeń, resolver śledzenia
+  i kanał logów.
 
 ## Rozwój
 
